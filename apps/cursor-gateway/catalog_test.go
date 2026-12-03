@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -32,6 +33,49 @@ func setModelsDev(t *testing.T, s *Server, data string) {
 	t.Cleanup(upstream.Close)
 	s.catalog = newModelCatalog(upstream.Client(), "")
 	s.catalog.endpoint = upstream.URL
+}
+
+func TestModelsDevLookupMatchesPathQualifiedIDsAfterExactMatches(t *testing.T) {
+	var data modelsDevData
+	if err := json.Unmarshal([]byte(`{
+		"primary":{"models":{
+			"google/gemma-4-31b-it":{"canonical_model_id":"google/gemma-4-31b-it","limit":{"context":31000}},
+			"vendor/nested/path-model":{"canonical_model_id":"anthropic/path-model","limit":{"context":21000}},
+			"vendor/exact-first":{"limit":{"context":1000}}
+		}},
+		"secondary":{"models":{
+			"bare-model":{"canonical_model_id":"xai/bare-model","limit":{"context":41000}},
+			"exact-first":{"canonical_model_id":"openai/exact-first","limit":{"context":33000}}
+		}}
+	}`), &data); err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct {
+		id      string
+		context int
+		author  string
+	}{
+		{"gemma-4-31b-it", 31000, "google"},
+		{"google/gemma-4-31b-it", 31000, "google"},
+		{"primary/google/gemma-4-31b-it", 31000, "google"},
+		{"other/path/gemma-4-31b-it", 31000, "google"},
+		{"path-model", 21000, "anthropic"},
+		{"other/path-model", 21000, "anthropic"},
+		{"other/path/bare-model", 41000, "xai"},
+		{"exact-first", 33000, "openai"},
+		{"secondary/exact-first", 33000, "openai"},
+		{"gemma-4-31b-it-fast", 0, ""},
+		{"gemma-4-31b", 0, ""},
+		{"my-gemma-4-31b-it", 0, ""},
+		{"Gemma-4-31b-it", 0, ""},
+	} {
+		t.Run(test.id, func(t *testing.T) {
+			spec, author := data.lookup(test.id, []string{"primary", "secondary"})
+			if spec.Limit.Context != test.context || author != test.author {
+				t.Fatalf("lookup(%q) = context %d, author %q, want context %d, author %q", test.id, spec.Limit.Context, author, test.context, test.author)
+			}
+		})
+	}
 }
 
 func TestCatalogUsesProviderEffortEnumsAndDefaultLevelsWithoutExpandingPermissions(t *testing.T) {
@@ -108,7 +152,7 @@ func TestCatalogFiltersSpecializedModelsByTypeAndOutput(t *testing.T) {
 	}
 }
 
-func TestCatalogIdentifiesModelAuthorsAcrossCompatibleProvidersAndAppliesOwnedEffort(t *testing.T) {
+func TestCatalogIdentifiesModelAuthorsAcrossCompatibleProviders(t *testing.T) {
 	s := testServer(t, func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(500) }, func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(500) })
 	setModelsDev(t, s, `{
 		"openai":{"models":{
@@ -120,26 +164,19 @@ func TestCatalogIdentifiesModelAuthorsAcrossCompatibleProvidersAndAppliesOwnedEf
 		"proxy":{"models":{"hosted-alias":{"canonical_model_id":"openai/reasoning-model","reasoning_options":[{"type":"effort","values":["low","xhigh"]}]},"gpt-other-author":{"canonical_model_id":"another-lab/gpt-other-author"}}}
 	}`)
 	a := Account{Bindings: []Binding{{Provider: "sub-openai", Models: []string{"reasoning-model", "image-model", "plain-model", "grok-compatible", "hosted-alias", "gpt-unlisted", "gpt-other-author", "unknown-compatible"}}}}
-	a.EffortOverrides = map[string]ModelEffortOverride{
-		"reasoning-model": {Effort: "future-effort"},
-		"image-model":     {Effort: "xhigh"},
-		"grok-compatible": {Effort: "high"},
-	}
 	models := s.catalog.models(context.Background(), a, false)
-	want := map[string]struct {
-		openAI bool
-		effort string
-	}{
-		"reasoning-model": {true, "future-effort"}, "plain-model": {true, ""},
-		"grok-compatible": {false, ""}, "hosted-alias": {true, "xhigh"},
-		"gpt-unlisted": {true, ""}, "gpt-other-author": {false, ""}, "unknown-compatible": {false, ""},
+	want := map[string]bool{
+		"reasoning-model": true, "plain-model": true,
+		"grok-compatible": false, "hosted-alias": true,
+		"gpt-unlisted": true, "gpt-other-author": false, "unknown-compatible": false,
 	}
 	for _, model := range models {
-		if model.IsOpenAI != want[model.ID].openAI || model.InjectedEffort != want[model.ID].effort || model.Provider != "sub-openai" {
-			t.Fatalf("model identity or effort incorrectly used the API format: %#v", model)
+		openAI, ok := want[model.ID]
+		if !ok || model.IsOpenAI != openAI || model.Provider != "sub-openai" {
+			t.Fatalf("model identity incorrectly used the API format: %#v", model)
 		}
-		if model.ID == "plain-model" && (len(model.Efforts) != 0 || model.EffortOverride != nil) {
-			t.Fatal("a non-reasoning OpenAI model received effort options or an override")
+		if model.ID == "plain-model" && len(model.Efforts) != 0 {
+			t.Fatal("a non-reasoning OpenAI model received effort options")
 		}
 		if model.ID == "grok-compatible" && (model.ContextWindow != 4800 || !reflect.DeepEqual(model.Efforts, []string{"high"})) {
 			t.Fatal("compatible API routing selected another author's model metadata")
@@ -147,22 +184,6 @@ func TestCatalogIdentifiesModelAuthorsAcrossCompatibleProvidersAndAppliesOwnedEf
 	}
 	if len(models) != len(want) {
 		t.Fatal("author detection changed the available model list")
-	}
-	for _, setting := range []ModelEffortOverride{{Effort: ""}, {Effort: "removed-level"}, {Effort: "low", MissingSince: time.Now().Add(-15 * 24 * time.Hour)}} {
-		a.EffortOverrides["reasoning-model"] = setting
-		models := s.catalog.models(context.Background(), a, false)
-		for _, model := range models {
-			if model.ID != "reasoning-model" {
-				continue
-			}
-			if setting.Effort == "" {
-				if model.InjectedEffort != "" || model.EffortOverride == nil || *model.EffortOverride != "" {
-					t.Fatal("disabling injection was treated as restoring the default")
-				}
-			} else if model.InjectedEffort != "xhigh" || model.EffortOverride != nil {
-				t.Fatal("an unsupported or expired override was injected")
-			}
-		}
 	}
 }
 

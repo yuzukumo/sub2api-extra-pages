@@ -9,7 +9,7 @@ This repository contains independently deployable applications for Sub2API
 | Application | Directory | Description |
 | --- | --- | --- |
 | Document Viewer | [`apps/document-viewer`](apps/document-viewer/) | Displays multiple Markdown documents in a configured order |
-| Cursor Gateway | [`apps/cursor-gateway`](apps/cursor-gateway/README.md) | Aggregates selected Sub2API keys for Cursor while preserving their original billing |
+| Grok Build Gateway | [`apps/cursor-gateway`](apps/cursor-gateway/README.md) | Aggregates selected Sub2API keys for Grok Build while preserving their original billing |
 
 Each application has its own source code, dependencies, Dockerfile, Compose files, and documentation
 
@@ -29,7 +29,7 @@ The Document Viewer listens on port `3000` internally and binds to `127.0.0.1:60
 | Application | Host port | Container port |
 | --- | --- | --- |
 | Document Viewer | `6002` | `3000` |
-| Cursor Gateway | `6001` | `3000` |
+| Grok Build Gateway | `6001` | `3000` |
 
 ## License
 

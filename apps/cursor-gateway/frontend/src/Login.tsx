@@ -153,8 +153,8 @@ export function Login() {
             </Title>
             <Text ta="center" c="dimmed" mt="xs" size="sm">
               {t(
-                "使用 Sub2API 账号登录，连接你的 Cursor",
-                "Sign in with your Sub2API account to connect Cursor",
+                "使用 Sub2API 账号登录，连接 Grok Build",
+                "Sign in with your Sub2API account to connect Grok Build",
               )}
             </Text>
           </div>

@@ -57,8 +57,8 @@ export function Dashboard({ account }: { account: Account }) {
       setRotateOpened(false);
       notifications.show({
         message: t(
-          "新 key 已生成，请更新 Cursor 配置",
-          "New key generated. Update your Cursor settings",
+          "新 key 已生成，请更新 Grok Build 配置",
+          "New key generated. Update your Grok Build settings",
         ),
         color: "teal",
       });
@@ -95,15 +95,7 @@ export function Dashboard({ account }: { account: Account }) {
   return (
     <Stack gap="xl">
       <Group justify="space-between" align="flex-start">
-        <div>
-          <Title order={2}>{t("概览", "Overview")}</Title>
-          <Text c="dimmed" size="sm" mt={6}>
-            {t(
-              "管理你的 Cursor 接入，一处使用所有已选模型",
-              "Manage your Cursor connection and use all your selected models",
-            )}
-          </Text>
-        </div>
+        <Title order={2}>{t("概览", "Overview")}</Title>
         <Button
           variant="default"
           leftSection={<IconRefresh size={16} />}
@@ -145,8 +137,8 @@ export function Dashboard({ account }: { account: Account }) {
         >
           <Text size="sm">
             {t(
-              "从已有的 Sub2API key 中选择要给 Cursor 使用的 key",
-              "Select the existing Sub2API keys you want to use in Cursor",
+              "从已有的 Sub2API key 中选择要给 Grok Build 使用的 key",
+              "Select the existing Sub2API keys you want to use in Grok Build",
             )}
           </Text>
           <Button
@@ -163,11 +155,11 @@ export function Dashboard({ account }: { account: Account }) {
       <Paper bg="var(--gateway-surface)">
         <Group justify="space-between" mb="lg">
           <div>
-            <Title order={4}>{t("连接 Cursor", "Connect Cursor")}</Title>
+            <Title order={4}>{t("连接 Grok Build", "Connect Grok Build")}</Title>
             <Text size="sm" c="dimmed" mt={4}>
               {t(
-                "在 Cursor 的 Models > Gateway 中填入以下地址和 key，即可使用「可用模型」中的模型",
-                "Enter this URL and key in Cursor's Models > Gateway settings to access the models listed in Available models",
+                "在 Grok Build 的 Models > Gateway 中填入以下地址和 key，即可使用「可用模型」中的模型",
+                "Enter this URL and key in the Grok Build settings under Models > Gateway to access the models listed in Available models",
               )}
             </Text>
           </div>
@@ -216,8 +208,8 @@ export function Dashboard({ account }: { account: Account }) {
           <Stack gap="sm">
             <Text size="sm">
               {t(
-                "1. 打开 Cursor Settings 中的 Models > Gateway",
-                "1. Open Models > Gateway in Cursor Settings",
+                "1. 打开 Grok Build 设置中的 Models > Gateway",
+                "1. Open Models > Gateway in Grok Build settings",
               )}
             </Text>
             <Text size="sm">
@@ -260,8 +252,8 @@ export function Dashboard({ account }: { account: Account }) {
         <Stack>
           <Text size="sm">
             {t(
-              "旧 key 将立即失效。生成后需要更新 Cursor 的 Models > Gateway 中的 API Key",
-              "Your old key will stop working immediately. Update the API Key in Cursor's Models > Gateway settings after regeneration",
+              "旧 key 将立即失效。生成后请在 Grok Build 的 Models > Gateway 中更新 API Key",
+              "Your old key will stop working immediately. Update the API Key in the Grok Build settings under Models > Gateway",
             )}
           </Text>
           <Group justify="flex-end">

@@ -9,7 +9,7 @@
 | 应用 | 目录 | 说明 |
 | --- | --- | --- |
 | 文档阅读器 | [`apps/document-viewer`](apps/document-viewer/) | 按配置顺序展示多篇 Markdown 文档 |
-| Cursor Gateway | [`apps/cursor-gateway`](apps/cursor-gateway/README.zh-CN.md) | 聚合用户勾选的 Sub2API key，供 Cursor 使用，保留原分组计费 |
+| Grok Build Gateway | [`apps/cursor-gateway`](apps/cursor-gateway/README.zh-CN.md) | 聚合用户勾选的 Sub2API key，供 Grok Build 使用，保留原分组计费 |
 
 每个应用拥有独立的源码、依赖、Dockerfile、Compose 文件和说明文档
 
@@ -29,7 +29,7 @@ GitHub Actions 会将镜像发布到 GitHub Container Registry。Compose 文件�
 | 应用 | 宿主机端口 | 容器端口 |
 | --- | --- | --- |
 | 文档阅读器 | `6002` | `3000` |
-| Cursor Gateway | `6001` | `3000` |
+| Grok Build Gateway | `6001` | `3000` |
 
 ## 许可证
 

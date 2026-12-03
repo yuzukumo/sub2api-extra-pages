@@ -187,7 +187,7 @@ export function App() {
         </AppShell.Section>
         <AppShell.Section>
           <Text size="xs" c="dimmed" ta="center">
-            Cursor Gateway
+            Grok Build Gateway
           </Text>
         </AppShell.Section>
       </AppShell.Navbar>

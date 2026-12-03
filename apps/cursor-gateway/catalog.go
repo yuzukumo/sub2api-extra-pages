@@ -71,6 +71,22 @@ func (data modelsDevData) lookup(id string, providers []string) (modelSpec, stri
 			return spec, spec.author(provider)
 		}
 	}
+	name := id[strings.LastIndexByte(id, '/')+1:]
+	if name == "" {
+		return modelSpec{}, ""
+	}
+	for _, provider := range providers {
+		models := data[provider].Models
+		if spec, ok := models[name]; ok {
+			return spec, spec.author(provider)
+		}
+		for _, modelID := range slices.Sorted(maps.Keys(models)) {
+			if strings.HasSuffix(modelID, "/"+name) {
+				spec := models[modelID]
+				return spec, spec.author(provider)
+			}
+		}
+	}
 	return modelSpec{}, ""
 }
 
@@ -215,15 +231,6 @@ func (c *ModelCatalog) models(ctx context.Context, a Account, limitToFirstTier b
 			if m.IsOpenAI && spec.Reasoning != nil && !*spec.Reasoning {
 				m.Efforts = []string{}
 				m.EffortSource = "models.dev"
-			}
-			if m.IsOpenAI && len(m.Efforts) > 0 {
-				if slices.Contains(m.Efforts, "xhigh") {
-					m.InjectedEffort = "xhigh"
-				}
-				if setting, ok := a.EffortOverrides[id]; ok && (setting.MissingSince.IsZero() || time.Now().Before(setting.MissingSince.Add(14*24*time.Hour))) && (setting.Effort == "" || slices.Contains(m.Efforts, setting.Effort)) {
-					m.InjectedEffort = setting.Effort
-					m.EffortOverride = &setting.Effort
-				}
 			}
 			result = append(result, m)
 		}

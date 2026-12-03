@@ -51,8 +51,8 @@ export function Keys({ account }: { account: Account }) {
           <Title order={2}>{t("Key 选择", "Key selection")}</Title>
           <Text c="dimmed" size="sm" mt={6}>
             {t(
-              "选择要给 Cursor 使用的 Sub2API key",
-              "Choose the Sub2API keys you want to use in Cursor",
+              "选择要给 Grok Build 使用的 Sub2API key",
+              "Choose the Sub2API keys you want to use in Grok Build",
             )}
           </Text>
         </div>

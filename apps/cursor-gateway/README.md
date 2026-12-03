@@ -1,8 +1,8 @@
-# Cursor Gateway
+# Grok Build Gateway
 
 English | [简体中文](README.zh-CN.md)
 
-Sign in with your Sub2API email and password, select existing keys, and get one key and Base URL for Cursor. Each model uses its original key, preserving Sub2API's group multipliers and usage accounting.
+Sign in with your Sub2API email and password, select existing keys, and get one key and Base URL for Grok Build. Each model uses its original key, preserving Sub2API's group multipliers and usage accounting.
 
 ## Deploy
 
@@ -18,13 +18,13 @@ Open `http://localhost:6001`. The gateway and Bifrost must both reach Sub2API. T
 
 The port binds to localhost. For public access, use an HTTPS reverse proxy. Preserve the original `Host`, set `X-Forwarded-Proto` from the connection, and disable buffering for `/v1/`, `/responses`, and `/messages`.
 
-## Connect Cursor
+## Connect Grok Build
 
 1. Sign in to the gateway, select keys in **Key selection**, and save.
-2. Copy the Base URL and key from **Overview** into Cursor's **Models > Gateway** settings.
-3. Choose a model in Cursor. Its model list comes from the gateway automatically.
+2. Copy the Base URL and key from **Overview** into Grok Build's **Models > Gateway** settings.
+3. Choose a model in Grok Build. Its model list comes from the gateway automatically.
 
-Use Cursor Local (Private Inference). These links point to the latest official release:
+Download the Private Inference build for your platform:
 
 | Platform | Download |
 | --- | --- |
@@ -43,19 +43,18 @@ Edit settings directly in `docker-compose.yml`, then run `docker compose up -d`:
 | --- | --- | --- |
 | `SUB2API_URL` | `http://sub2api:8080` | Your existing Sub2API address |
 | `TRUSTED_PROXIES` | Empty | IP addresses or CIDRs of proxies connecting directly to the gateway, separated by commas. Empty uses the connection's source IP |
-| `LIMIT_CONTEXT_TO_FIRST_TIER` | `"true"` | Limit Cursor's discovered context window to the first models.dev pricing tier. Set `"false"` for the full window |
+| `LIMIT_CONTEXT_TO_FIRST_TIER` | `"true"` | Limit Grok Build's discovered context window to the first models.dev pricing tier. Set `"false"` for the full window |
 
-In **Available models**, each user can customize a model's context window or restore its default. Custom values take precedence over the setting above and survive restarts and temporarily deselecting keys. A successful sync starts the 14-day retention period when a model disappears. If it stays absent, its custom value is removed. Context settings only change the metadata Cursor reads. They do not truncate requests or change billing.
+In **Available models**, each user can customize a model's context window or restore its default. Custom values take precedence over the setting above and survive restarts and temporarily deselecting keys. A successful sync starts the 14-day retention period when a model disappears. If it stays absent, its custom value is removed. Context settings only change the metadata Grok Build reads. They do not truncate requests or change billing.
 
 | Topic | Behavior |
 | --- | --- |
 | Keys and models | Supports OpenAI, Claude, Grok, and Gemini. Each key belongs to one API format, and model names must be unique across selected keys |
 | Model filtering | Uses models.dev types and output modalities to exclude image, video, embedding, speech, transcription, realtime, and other specialized models. Ordinary text chat models with image or audio input remain available. Filtered models are also blocked from direct inference requests |
 | Base URL | Uses `/v1`, with compatibility for URLs without it |
-| Protocol | OpenAI and Grok use native Responses, and Claude uses native Messages. Gemini uses Responses in Cursor, with Bifrost converting to the upstream's native Gemini API |
-| Reasoning | Levels come from [models.dev](https://models.dev/), falling back to `low`, `medium`, and `high`. Explicit client levels are preserved and validated |
-| Injected effort | OpenAI models are identified by models.dev, with a `gpt-` prefix fallback. Choose a level or disable injection in **Available models**. It applies when the client omits effort, defaulting to `xhigh` when supported. Settings are per user and retained like context overrides |
-| Web search | Cursor sends a separate Responses request using the selected model. Bifrost adapts it for Claude and Gemini. The upstream must support search |
+| Protocol | OpenAI and Grok use native Responses, and Claude uses native Messages. Gemini uses Responses in Grok Build, with Bifrost converting to the upstream's native Gemini API |
+| Reasoning | Levels come from [models.dev](https://models.dev/), falling back to `low`, `medium`, and `high`. Select a level in Grok Build and the gateway forwards its reasoning settings |
+| Web search | Grok Build sends a separate Responses request using the selected model. Bifrost adapts it for Claude and Gemini. The upstream must support search |
 | Caching | OpenAI uses Responses, preserving cache keys and session metadata. Missing cache keys are generated from stable conversation context. Hits depend on the model, prompt, and upstream policy |
 
 <details>
@@ -67,7 +66,7 @@ Client IPs reach Sub2API usage records through standard forwarding headers. Set 
 
 Selecting no keys disables model access. Rotating the aggregate key invalidates the old one. Restarting the gateway keeps aggregate keys but requires signing in again.
 
-models.dev metadata refreshes every three hours. Failures retry twice, then keep the previous snapshot until the next refresh. Models without enough metadata to identify their purpose retain the existing defaults. Filtering does not remove saved model settings. Cursor's own model rules determine which reasoning controls appear.
+models.dev metadata refreshes every three hours. Failures retry twice, then keep the previous snapshot until the next refresh. Model IDs match exactly first, then by the exact final segment of a slash-separated path. Models without enough metadata to identify their purpose retain the existing defaults. Filtering does not remove saved model settings. Grok Build's own model rules determine which reasoning controls appear.
 
 Login supports password, TOTP, Cloudflare Turnstile, and Tencent captcha. Add the gateway domain to the captcha provider's allowed domains when required. Aliyun captcha is unsupported.
 

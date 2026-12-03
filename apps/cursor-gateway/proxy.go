@@ -127,40 +127,6 @@ func (s *Server) proxyToBifrost(w http.ResponseWriter, r *http.Request, upstream
 		return
 	}
 	m := models[index]
-	settingsField := "reasoning"
-	if upstreamPath == "/anthropic/v1/messages" {
-		settingsField = "output_config"
-	}
-	var settings map[string]json.RawMessage
-	if raw, ok := body[settingsField]; ok {
-		if err := json.Unmarshal(raw, &settings); err != nil {
-			fail(w, problem(400, "invalid_effort", "Invalid reasoning settings"))
-			return
-		}
-	}
-	if settings == nil {
-		settings = map[string]json.RawMessage{}
-	}
-	var effort string
-	if raw, ok := settings["effort"]; ok {
-		if err := json.Unmarshal(raw, &effort); err != nil {
-			fail(w, problem(400, "invalid_effort", "Invalid reasoning effort"))
-			return
-		}
-	}
-	if effort != "" && !slices.Contains(m.Efforts, effort) {
-		fail(w, problem(400, "invalid_effort", "This reasoning level is not supported by the model"))
-		return
-	}
-	if effort == "" && m.IsOpenAI && settingsField == "reasoning" {
-		effort = m.InjectedEffort
-	}
-	if effort != "" {
-		settings["effort"], _ = json.Marshal(effort)
-	}
-	if len(settings) > 0 {
-		body[settingsField], _ = json.Marshal(settings)
-	}
 	if m.IsOpenAI && upstreamPath == "/v1/responses" {
 		delete(body, "extra_params")
 		if err := prepareOpenAICache(body, r.Header, a.User.ID, model); err != nil {

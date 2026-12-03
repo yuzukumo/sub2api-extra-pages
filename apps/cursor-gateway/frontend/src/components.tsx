@@ -3,9 +3,9 @@ import {
   Button,
   CopyButton,
   Group,
+  Image,
   Select,
   Text,
-  ThemeIcon,
   Tooltip,
   useComputedColorScheme,
   useMantineColorScheme,
@@ -15,19 +15,23 @@ import {
   IconCopy,
   IconMoon,
   IconSun,
-  IconTerminal2,
+  IconWorld,
 } from "@tabler/icons-react";
 import { useLocale } from "./locale";
 
 export function Brand({ compact = false }: { compact?: boolean }) {
   return (
     <Group gap="sm" wrap="nowrap">
-      <ThemeIcon size={compact ? 36 : 48} radius="md">
-        <IconTerminal2 size={compact ? 22 : 28} stroke={1.7} />
-      </ThemeIcon>
+      <Image
+        src="/favicon.svg"
+        alt=""
+        w={compact ? 32 : 44}
+        h={compact ? 32 : 44}
+        fit="contain"
+      />
       <div>
-        <Text fw={650} size={compact ? "md" : "lg"}>
-          Cursor Gateway
+        <Text fw={650} size={compact ? "sm" : "md"}>
+          Grok Build Gateway
         </Text>
         {!compact && (
           <Text size="xs" c="dimmed">
@@ -48,7 +52,8 @@ export function Preferences() {
       <Select
         aria-label={t("语言", "Language")}
         size="xs"
-        w={105}
+        w={116}
+        leftSection={<IconWorld size={16} aria-hidden />}
         value={locale}
         onChange={(value) => {
           if (value === "en" || value === "zh-CN") setLocale(value);

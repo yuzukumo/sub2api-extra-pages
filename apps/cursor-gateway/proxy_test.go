@@ -172,15 +172,6 @@ func TestResponsesProxyRoutesSelectedModelsAndPreservesSearchResults(t *testing.
 		if w := request(path, a.GatewayKey, []byte(`{"model":"unowned-model"}`)); w.Code != 403 || upstreamCalls != 0 {
 			t.Fatalf("unselected model reached Responses upstream on %s", path)
 		}
-		for _, body := range []string{
-			`{"model":"test-model","reasoning":{"effort":"unsupported"}}`,
-			`{"model":"test-model","reasoning":{"effort":42}}`,
-			`{"model":"test-model","reasoning":"invalid"}`,
-		} {
-			if w := request(path, a.GatewayKey, []byte(body)); w.Code != 400 || upstreamCalls != 0 {
-				t.Fatalf("invalid reasoning reached Responses upstream on %s", path)
-			}
-		}
 	}
 	for _, path := range []string{"/v1/responses", "/responses"} {
 		for _, binding := range a.Bindings {
@@ -356,7 +347,7 @@ func TestMessagesProxyPreservesNativeToolHistoryThinkingSearchAndUsage(t *testin
 		"system":        json.RawMessage(`[{"type":"text","text":"Complete the task","cache_control":{"type":"ephemeral"}}]`),
 		"messages":      json.RawMessage(`[{"role":"user","content":"Inspect the project"},{"role":"assistant","content":[{"type":"thinking","thinking":"Inspect first","signature":"opaque-signature"},{"type":"tool_use","id":"tool-1","name":"inspect","input":{}}]},{"role":"user","content":[{"type":"tool_result","tool_use_id":"tool-1","content":"Project inspected"}]}]`),
 		"thinking":      json.RawMessage(`{"type":"adaptive","display":"summarized"}`),
-		"output_config": json.RawMessage(`{"effort":"high","format":{"type":"json_schema","schema":{"type":"object"}}}`),
+		"output_config": json.RawMessage(`{"effort":"upstream-only-level","format":{"type":"json_schema","schema":{"type":"object"}}}`),
 		"tools":         json.RawMessage(`[{"name":"inspect","input_schema":{"type":"object"}},{"type":"web_search_20250305","name":"web_search","max_uses":2}]`),
 		"max_tokens":    json.RawMessage(`2048`),
 	}
@@ -433,11 +424,6 @@ func TestMessagesProxyPreservesNativeToolHistoryThinkingSearchAndUsage(t *testin
 		if w := request(path, "", a.GatewayKey, `{"model":"unselected-model"}`); w.Code != 403 || upstreamCalls != 0 {
 			t.Fatal("unselected model reached native Messages upstream")
 		}
-		for _, settings := range []string{`{"effort":"unsupported"}`, `{"effort":42}`, `"invalid"`} {
-			if w := request(path, "", a.GatewayKey, `{"model":"budget-model","output_config":`+settings+`}`); w.Code != 400 || upstreamCalls != 0 {
-				t.Fatal("invalid native effort reached upstream")
-			}
-		}
 	}
 	if w := request("/responses", "", a.GatewayKey, `{"model":"budget-model"}`); w.Code != 401 || upstreamCalls != 0 {
 		t.Fatal("native API key authentication leaked into the Responses endpoint")
@@ -482,12 +468,9 @@ func TestCursorResponsesDiscoveryPreservesToolHistoryAndStreamState(t *testing.T
 			t.Errorf("Cursor discovery selected a lossy Chat conversion: %s", r.URL.Path)
 		}
 		var body struct {
-			Model     string          `json:"model"`
-			Input     json.RawMessage `json:"input"`
-			Store     bool            `json:"store"`
-			Reasoning struct {
-				Effort string `json:"effort"`
-			} `json:"reasoning"`
+			Model string          `json:"model"`
+			Input json.RawMessage `json:"input"`
+			Store bool            `json:"store"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 			t.Error(err)
@@ -499,15 +482,11 @@ func TestCursorResponsesDiscoveryPreservesToolHistoryAndStreamState(t *testing.T
 		if body.Model != "sub-openai/test-model" && body.Model != "sub-grok/grok-model" && body.Model != "sub-gemini/gemini-model" {
 			t.Error("model used the wrong source provider")
 		}
-		if body.Model == "sub-openai/test-model" && body.Reasoning.Effort != "high" {
-			t.Error("native Responses lost the default OpenAI effort")
-		}
 		w.Header().Set("Content-Type", "text/event-stream")
 		_, _ = w.Write([]byte(stream))
 	})
 	a := activeAccount()
 	a.Bindings = []Binding{{Provider: "sub-openai", Models: []string{"test-model"}}, {Provider: "sub-grok", Models: []string{"grok-model"}}, {Provider: "sub-gemini", Models: []string{"gemini-model"}}}
-	a.EffortOverrides = map[string]ModelEffortOverride{"test-model": {Effort: "high"}}
 	setModelsDev(t, s, testModelData)
 	if err := s.store.save(&a); err != nil {
 		t.Fatal(err)
@@ -718,13 +697,10 @@ func TestInferenceKeepsRotatedTokensWhenIdentityOrKeySyncFails(t *testing.T) {
 	}
 }
 
-func TestProxyDefaultsOnlyUnspecifiedOpenAIEffortAndPreservesSettings(t *testing.T) {
+func TestResponsesProxyPreservesClientReasoningSettings(t *testing.T) {
 	type requestBody struct {
-		Model     string `json:"model"`
-		Reasoning struct {
-			Effort  string `json:"effort"`
-			Summary string `json:"summary"`
-		} `json:"reasoning"`
+		Model     string          `json:"model"`
+		Reasoning json.RawMessage `json:"reasoning"`
 	}
 	var forwarded []requestBody
 	s := testServer(t, func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(500) }, func(w http.ResponseWriter, r *http.Request) {
@@ -736,7 +712,7 @@ func TestProxyDefaultsOnlyUnspecifiedOpenAIEffortAndPreservesSettings(t *testing
 		jsonResponse(w, map[string]string{"id": "completion"})
 	})
 	setModelsDev(t, s, `{
-		"openai":{"models":{"test-model":{"reasoning_options":[{"type":"effort","values":["low","xhigh","future-effort"]}]}}},
+		"openai":{"models":{"test-model":{"reasoning_options":[{"type":"effort","values":["none","low","xhigh","future-effort"]}]}}},
 		"xai":{"models":{"grok-model":{"reasoning_options":[{"type":"effort","values":["medium","xhigh"]}]}}},
 		"google":{"models":{"gemini-model":{"reasoning_options":[{"type":"effort","values":["minimal","high"]}]}}}
 	}`)
@@ -750,25 +726,32 @@ func TestProxyDefaultsOnlyUnspecifiedOpenAIEffortAndPreservesSettings(t *testing
 		t.Fatal(err)
 	}
 	cases := []struct {
-		name, input, model, effort, summary string
+		name, input, model string
 	}{
-		{"omitted", `{"model":"test-model"}`, "sub-openai/test-model", "xhigh", ""},
-		{"empty response effort", `{"model":"test-model","reasoning":{"effort":""}}`, "sub-openai/test-model", "xhigh", ""},
-		{"null response effort", `{"model":"test-model","reasoning":{"effort":null}}`, "sub-openai/test-model", "xhigh", ""},
-		{"preserve summary", `{"model":"test-model","reasoning":{"summary":"auto"}}`, "sub-openai/test-model", "xhigh", "auto"},
-		{"missing metadata", `{"model":"missing-model"}`, "sub-openai/missing-model", "", ""},
-		{"GPT fallback without metadata", `{"model":"gpt-unlisted"}`, "sub-openai/gpt-unlisted", "", ""},
-		{"explicit response effort", `{"model":"test-model","reasoning":{"effort":"future-effort"}}`, "sub-openai/test-model", "future-effort", ""},
-		{"explicit effort without metadata", `{"model":"missing-model","reasoning":{"effort":"medium"}}`, "sub-openai/missing-model", "medium", ""},
-		{"Claude default", `{"model":"budget-model"}`, "sub-claude/budget-model", "", ""},
-		{"Grok compatible default", `{"model":"grok-model"}`, "sub-openai/grok-model", "", ""},
-		{"Grok compatible explicit effort", `{"model":"grok-model","reasoning":{"effort":"xhigh"}}`, "sub-openai/grok-model", "xhigh", ""},
-		{"Gemini default", `{"model":"gemini-model"}`, "sub-gemini/gemini-model", "", ""},
-		{"Gemini explicit effort", `{"model":"gemini-model","reasoning":{"effort":"minimal"}}`, "sub-gemini/gemini-model", "minimal", ""},
+		{"omitted", `{"model":"test-model"}`, "sub-openai/test-model"},
+		{"empty response effort", `{"model":"test-model","reasoning":{"effort":""}}`, "sub-openai/test-model"},
+		{"null response effort", `{"model":"test-model","reasoning":{"effort":null}}`, "sub-openai/test-model"},
+		{"preserve summary", `{"model":"test-model","reasoning":{"summary":"auto"}}`, "sub-openai/test-model"},
+		{"missing metadata", `{"model":"missing-model"}`, "sub-openai/missing-model"},
+		{"GPT fallback without metadata", `{"model":"gpt-unlisted"}`, "sub-openai/gpt-unlisted"},
+		{"explicit response effort", `{"model":"test-model","reasoning":{"effort":"future-effort","summary":"auto"}}`, "sub-openai/test-model"},
+		{"client effort outside catalog", `{"model":"test-model","reasoning":{"effort":"upstream-only-level"}}`, "sub-openai/test-model"},
+		{"non-string client effort", `{"model":"test-model","reasoning":{"effort":42}}`, "sub-openai/test-model"},
+		{"explicit no reasoning", `{"model":"test-model","reasoning":{"effort":"none"}}`, "sub-openai/test-model"},
+		{"explicit effort without metadata", `{"model":"missing-model","reasoning":{"effort":"medium"}}`, "sub-openai/missing-model"},
+		{"Claude default", `{"model":"budget-model"}`, "sub-claude/budget-model"},
+		{"Grok compatible default", `{"model":"grok-model"}`, "sub-openai/grok-model"},
+		{"Grok compatible explicit effort", `{"model":"grok-model","reasoning":{"effort":"xhigh"}}`, "sub-openai/grok-model"},
+		{"Gemini default", `{"model":"gemini-model"}`, "sub-gemini/gemini-model"},
+		{"Gemini explicit effort", `{"model":"gemini-model","reasoning":{"effort":"minimal"}}`, "sub-gemini/gemini-model"},
 	}
 	for _, path := range []string{"/v1/responses", "/responses"} {
 		for _, tc := range cases {
 			t.Run(path+"/"+tc.name, func(t *testing.T) {
+				var input requestBody
+				if err := json.Unmarshal([]byte(tc.input), &input); err != nil {
+					t.Fatal(err)
+				}
 				before := len(forwarded)
 				r := httptest.NewRequest("POST", path, strings.NewReader(tc.input))
 				r.Header.Set("Authorization", "Bearer gateway-key")
@@ -778,8 +761,8 @@ func TestProxyDefaultsOnlyUnspecifiedOpenAIEffortAndPreservesSettings(t *testing
 					t.Fatalf("reasoning request failed %d %s", w.Code, w.Body.String())
 				}
 				got := forwarded[before]
-				if got.Model != tc.model || got.Reasoning.Effort != tc.effort || got.Reasoning.Summary != tc.summary {
-					t.Fatalf("wrong reasoning or model forwarded: %#v", got)
+				if got.Model != tc.model || !bytes.Equal(got.Reasoning, input.Reasoning) {
+					t.Fatalf("forwarded model %q and reasoning %q, want %q and %q", got.Model, got.Reasoning, tc.model, input.Reasoning)
 				}
 			})
 		}

@@ -6,7 +6,6 @@ import {
   Paper,
   Modal,
   NumberInput,
-  Select,
   Stack,
   Table,
   Text,
@@ -46,18 +45,6 @@ export function Models({ account }: { account: Account }) {
     },
     onError: (error) => notifications.show({ message: error.message, color: "red" }),
   });
-  const effort = useMutation({
-    mutationFn: ({ model, value }: { model: string; value: string | null }) =>
-      api<Account>("/models/effort", "PUT", { model, effort: value }),
-    onSuccess: (data) => {
-      client.setQueryData(["account"], data);
-      notifications.show({
-        message: t("注入等级已保存", "Effort setting saved"),
-        color: "teal",
-      });
-    },
-    onError: (error) => notifications.show({ message: error.message, color: "red" }),
-  });
   const models = account.models.filter((model) =>
     `${model.id} ${providerLabel(model.provider)}`
       .toLowerCase()
@@ -65,15 +52,7 @@ export function Models({ account }: { account: Account }) {
   );
   return (
     <Stack gap="lg">
-      <div>
-        <Title order={2}>{t("可用模型", "Available models")}</Title>
-        <Text c="dimmed" size="sm" mt={6}>
-          {t(
-            "你已选 key 提供的对话模型，思考等级由网关自动读取",
-            "Chat models available through your selected keys, with reasoning levels read automatically",
-          )}
-        </Text>
-      </div>
+      <Title order={2}>{t("可用模型", "Available models")}</Title>
       <Paper p={0} bg="var(--gateway-surface)" style={{ overflow: "hidden" }}>
         <Group justify="space-between" p="lg">
           <Group gap="sm">
@@ -89,14 +68,13 @@ export function Models({ account }: { account: Account }) {
             leftSection={<IconSearch size={16} />}
           />
         </Group>
-        <Table.ScrollContainer minWidth={800}>
+        <Table.ScrollContainer minWidth={600}>
           <Table horizontalSpacing="lg" verticalSpacing="md" highlightOnHover>
             <Table.Thead>
               <Table.Tr>
                 <Table.Th>{t("模型", "Model")}</Table.Th>
                 <Table.Th>{t("服务", "Provider")}</Table.Th>
                 <Table.Th>{t("思考等级", "Reasoning levels")}</Table.Th>
-                <Table.Th>{t("注入等级", "Injected effort")}</Table.Th>
                 <Table.Th>{t("上下文", "Context window")}</Table.Th>
               </Table.Tr>
             </Table.Thead>
@@ -158,65 +136,6 @@ export function Models({ account }: { account: Account }) {
                         ? "models.dev"
                         : t("默认三级", "Default levels")}
                     </Text>
-                  </Table.Td>
-                  <Table.Td>
-                    <Select
-                      aria-label={t(
-                        `${model.id} 注入等级`,
-                        `Injected effort for ${model.id}`,
-                      )}
-                      size="xs"
-                      w={180}
-                      placeholder="-"
-                      allowDeselect={false}
-                      disabled={
-                        !model.is_openai ||
-                        model.efforts.length === 0 ||
-                        effort.isPending
-                      }
-                      value={
-                        !model.is_openai || model.efforts.length === 0
-                          ? null
-                          : model.effort_override === undefined
-                            ? "__default__"
-                            : model.effort_override === ""
-                              ? "__off__"
-                              : model.effort_override
-                      }
-                      data={
-                        model.is_openai && model.efforts.length > 0
-                          ? [
-                              {
-                                value: "__default__",
-                                label: t(
-                                  `默认（${model.efforts.includes("xhigh") ? "xhigh" : "不注入"}）`,
-                                  `Default (${model.efforts.includes("xhigh") ? "xhigh" : "No injection"})`,
-                                ),
-                              },
-                              {
-                                value: "__off__",
-                                label: t("不注入", "No injection"),
-                              },
-                              ...model.efforts.map((value) => ({
-                                value,
-                                label: value,
-                              })),
-                            ]
-                          : []
-                      }
-                      onChange={(value) => {
-                        if (value !== null)
-                          effort.mutate({
-                            model: model.id,
-                            value:
-                              value === "__default__"
-                                ? null
-                                : value === "__off__"
-                                  ? ""
-                                  : value,
-                          });
-                      }}
-                    />
                   </Table.Td>
                   <Table.Td>
                     <Group gap="xs" wrap="nowrap">
@@ -281,8 +200,8 @@ export function Models({ account }: { account: Account }) {
           </Text>
           <Text size="sm" c="dimmed">
             {t(
-              "设置仅对你的账号生效，Cursor 重新读取模型列表后更新。模型连续 14 天未出现时清理。",
-              "This setting applies only to your account and updates when Cursor reloads the model list. It is removed after the model is absent for 14 consecutive days.",
+              "设置仅对你的账号生效，Grok Build 重新读取模型列表后更新。模型连续 14 天未出现时清理。",
+              "This setting applies only to your account and updates when Grok Build reloads the model list. It is removed after the model is absent for 14 consecutive days.",
             )}
           </Text>
           <NumberInput

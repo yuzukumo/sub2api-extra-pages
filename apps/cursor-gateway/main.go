@@ -34,7 +34,7 @@ func main() {
 		defer cancel()
 		_ = server.Shutdown(ctx)
 	}()
-	slog.Info("Cursor Gateway listening", "address", c.Address)
+	slog.Info("Grok Build Gateway listening", "address", c.Address)
 	if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		slog.Error("Server stopped", "error", err)
 		os.Exit(1)
